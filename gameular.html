@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Snake Pro 5D - Audio Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        
+        body {
+            background-color: #020617;
+            color: #f8fafc;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* Animasi Piala 5D */
+        .trophy-container {
+            position: relative;
+            width: 140px;
+            height: 140px;
+            perspective: 1200px;
+            margin-bottom: 25px;
+        }
+
+        .trophy-5d {
+            font-size: 90px;
+            display: inline-block;
+            animation: rotate5d 5s infinite linear, glowPulse 2.5s infinite ease-in-out;
+            transform-style: preserve-3d;
+        }
+
+        @keyframes rotate5d {
+            0% { transform: rotateY(0deg) rotateX(5deg) scale(1); }
+            50% { transform: rotateY(180deg) rotateX(-5deg) scale(1.15); }
+            100% { transform: rotateY(360deg) rotateX(5deg) scale(1); }
+        }
+
+        @keyframes glowPulse {
+            0%, 100% { filter: drop-shadow(0 0 15px rgba(255, 255, 255, 0.3)); }
+            50% { filter: drop-shadow(0 0 45px rgba(255, 255, 255, 0.7)); }
+        }
+
+        /* Kartu Skin */
+        .skin-card {
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 2px solid #1e293b;
+            cursor: pointer;
+            background: rgba(30, 41, 59, 0.3);
+        }
+        .skin-card.active {
+            border-color: #3b82f6;
+            background: rgba(59, 130, 246, 0.15);
+            transform: translateY(-8px) scale(1.05);
+            box-shadow: 0 15px 30px -10px rgba(59, 130, 246, 0.5);
+        }
+
+        /* Partikel */
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: floatUp 2.5s forwards cubic-bezier(0, 0, 0.2, 1);
+        }
+        @keyframes floatUp {
+            to { transform: translateY(-120px) scale(0); opacity: 0; }
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        #gameCanvas {
+            background-color: #0f172a;
+            border: 3px solid #1e293b;
+            border-radius: 20px;
+            box-shadow: 0 0 40px rgba(0,0,0,0.6);
+        }
+
+        .btn-control {
+            width: 75px; height: 75px; background: #1e293b;
+            border-radius: 24px; display: flex; align-items: center; justify-content: center;
+            font-size: 28px; box-shadow: 0 6px 0 #020617;
+            transition: all 0.1s;
+        }
+        .btn-control:active { transform: translateY(4px); box-shadow: 0 2px 0 #020617; }
+
+        .shake-effect { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            30%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+    </style>
+</head>
+<body id="mainBody">
+
+    <!-- MENU SETUP -->
+    <div id="setupScreen" class="flex flex-col items-center justify-center w-full h-screen p-6 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-slate-900 to-black">
+        <div class="text-center mb-10">
+            <h1 class="text-6xl font-black mb-2 tracking-tighter">SNAKE<span class="text-blue-500">5D</span></h1>
+            <p class="text-blue-400 tracking-[0.5em] text-[10px] font-bold uppercase opacity-80">Professional Edition</p>
+        </div>
+
+        <div class="w-full max-w-sm space-y-10">
+            <!-- Pilihan Kecepatan -->
+            <div class="space-y-4">
+                <p class="text-[11px] font-black text-slate-500 uppercase tracking-widest text-center">Kecepatan Reaksi</p>
+                <div class="grid grid-cols-3 gap-3">
+                    <button onclick="updateSpeed(160, this)" class="speed-opt py-4 rounded-2xl bg-slate-800/50 text-[10px] font-bold border-2 border-transparent transition-all">RILEKS</button>
+                    <button onclick="updateSpeed(100, this)" class="speed-opt py-4 rounded-2xl bg-blue-500/10 text-[10px] font-bold border-2 border-blue-500 text-blue-400 active-speed">NORMAL</button>
+                    <button onclick="updateSpeed(65, this)" class="speed-opt py-4 rounded-2xl bg-slate-800/50 text-[10px] font-bold border-2 border-transparent transition-all">TURBO</button>
+                </div>
+            </div>
+
+            <!-- Pilihan Skin -->
+            <div class="space-y-4">
+                <p class="text-[11px] font-black text-slate-500 uppercase tracking-widest text-center">Pilih Karakter Ular</p>
+                <div class="grid grid-cols-3 gap-3">
+                    <div onclick="updateSkin('neon', this)" class="skin-card active p-5 rounded-[2.5rem] flex flex-col items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-blue-500 shadow-[0_0_15px_rgba(59,130,246,0.6)]"></div>
+                        <span class="text-[9px] font-black uppercase">Neon</span>
+                    </div>
+                    <div onclick="updateSkin('viper', this)" class="skin-card p-5 rounded-[2.5rem] flex flex-col items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.6)]"></div>
+                        <span class="text-[9px] font-black uppercase">Viper</span>
+                    </div>
+                    <div onclick="updateSkin('gold', this)" class="skin-card p-5 rounded-[2.5rem] flex flex-col items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-yellow-500 shadow-[0_0_15px_rgba(234,179,8,0.6)]"></div>
+                        <span class="text-[9px] font-black uppercase">King</span>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="initiateGame()" class="group relative w-full py-6 bg-white text-black font-black rounded-[2rem] shadow-2xl transition-all hover:scale-[1.02] active:scale-95 overflow-hidden">
+                <span class="relative z-10 tracking-[0.2em] text-sm">MULAI PERMAINAN</span>
+                <div class="absolute inset-0 bg-blue-500 translate-y-full group-hover:translate-y-0 transition-transform duration-300"></div>
+            </button>
+        </div>
+    </div>
+
+    <!-- ARENA GAME -->
+    <div id="arenaScreen" class="hidden flex flex-col items-center justify-center w-full h-screen p-4 bg-slate-950">
+        <div class="w-full max-w-[400px] flex justify-between items-end mb-6 px-4">
+            <div class="space-y-1">
+                <p class="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Skor Saat Ini</p>
+                <p id="liveScore" class="text-5xl font-black text-white leading-none">0</p>
+            </div>
+            <div class="flex flex-col items-end gap-3">
+                <div class="flex gap-2 bg-black/40 p-2 rounded-2xl border border-white/5">
+                    <div id="b-bronze" class="opacity-10 grayscale text-2xl transition-all">🥉</div>
+                    <div id="b-silver" class="opacity-10 grayscale text-2xl transition-all">🥈</div>
+                    <div id="b-gold" class="opacity-10 grayscale text-2xl transition-all">🥇</div>
+                </div>
+                <p class="text-[9px] text-blue-500 font-black bg-blue-500/10 px-3 py-1 rounded-full border border-blue-500/20 uppercase">Best: <span id="highScoreText">0</span></p>
+            </div>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Kontroler Mobile -->
+        <div class="mt-10 grid grid-cols-3 gap-4 md:hidden">
+            <div></div><button class="btn-control" id="up">▲</button><div></div>
+            <button class="btn-control" id="left">◀</button>
+            <button class="btn-control" id="down">▼</button>
+            <button class="btn-control" id="right">▶</button>
+        </div>
+    </div>
+
+    <!-- MODAL HASIL (GAME OVER) -->
+    <div id="overScreen" class="fixed inset-0 z-50 hidden flex items-center justify-center p-6 bg-black/80 backdrop-blur-xl">
+        <div class="glass-panel w-full max-w-sm rounded-[3rem] p-12 flex flex-col items-center text-center border-t-4 border-white/10 shadow-[0_0_100px_rgba(0,0,0,0.8)]">
+            <div class="trophy-container">
+                <div id="resultTrophy" class="trophy-5d">🏆</div>
+            </div>
+            
+            <h2 id="resultTitle" class="text-4xl font-black text-white mb-3 italic tracking-tight">GAME OVER</h2>
+            <p id="resultMsg" class="text-slate-500 text-xs font-bold uppercase tracking-widest mb-10">Bagus, tapi bisa lebih baik!</p>
+
+            <div class="grid grid-cols-2 gap-5 w-full mb-10">
+                <div class="bg-white/5 p-6 rounded-[2.5rem] border border-white/5">
+                    <p class="text-[9px] text-slate-500 font-black uppercase mb-2">Skor Akhir</p>
+                    <p id="overScore" class="text-3xl font-black">0</p>
+                </div>
+                <div class="bg-white/5 p-6 rounded-[2.5rem] border border-white/5">
+                    <p class="text-[9px] text-slate-500 font-black uppercase mb-2">Terbaik</p>
+                    <p id="overBest" class="text-3xl font-black text-blue-500">0</p>
+                </div>
+            </div>
+
+            <div class="flex gap-4 w-full">
+                <button onclick="location.reload()" class="flex-1 py-5 rounded-[1.5rem] bg-slate-900 text-white font-bold text-xs uppercase tracking-widest border border-white/5">MENU</button>
+                <button onclick="initiateGame()" class="flex-[2] py-5 rounded-[1.5rem] bg-white text-black font-black text-xs uppercase tracking-widest shadow-xl shadow-white/10">ULANGI</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const body = document.getElementById('mainBody');
+        const GRID = 30; // Resolusi grid
+        
+        let cellSize, snake, food, star, move, nextMove, score, best, loop;
+        let gameSpeed = 100;
+        let currentSkin = 'neon';
+        let gameActive = false; // Status apakah game sedang berjalan
+
+        // --- SISTEM SUARA (WEB AUDIO API) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSfx(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            const now = audioCtx.currentTime;
+
+            if (type === 'eat') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(800, now + 0.1);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start();
+                osc.stop(now + 0.1);
+            } 
+            else if (type === 'star') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.2);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start();
+                osc.stop(now + 0.3);
+            }
+            else if (type === 'over') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.5);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.5);
+                osc.start();
+                osc.stop(now + 0.5);
+            }
+        }
+
+        const skinData = {
+            neon: { h: '#3b82f6', b: '#1d4ed8', glow: '#3b82f6' },
+            viper: { h: '#10b981', b: '#065f46', glow: '#10b981' },
+            gold: { h: '#f59e0b', b: '#b45309', glow: '#f59e0b' }
+        };
+
+        function updateSpeed(ms, btn) {
+            gameSpeed = ms;
+            document.querySelectorAll('.speed-opt').forEach(b => b.classList.remove('border-blue-500', 'bg-blue-500/10', 'text-blue-400'));
+            btn.classList.add('border-blue-500', 'bg-blue-500/10', 'text-blue-400');
+            playSfx('eat');
+        }
+
+        function updateSkin(type, card) {
+            currentSkin = type;
+            document.querySelectorAll('.skin-card').forEach(c => c.classList.remove('active'));
+            card.classList.add('active');
+            playSfx('eat');
+        }
+
+        function initiateGame() {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            document.getElementById('setupScreen').style.display = 'none';
+            document.getElementById('arenaScreen').classList.remove('hidden');
+            document.getElementById('overScreen').classList.add('hidden');
+            
+            best = localStorage.getItem('snake5d_v3_best') || 0;
+            const size = Math.min(window.innerWidth * 0.9, 420);
+            canvas.width = canvas.height = size;
+            cellSize = canvas.width / GRID;
+
+            snake = [{x: 15, y: 15}, {x: 14, y: 15}, {x: 13, y: 15}];
+            move = {x: 1, y: 0};
+            nextMove = {x: 1, y: 0};
+            score = 0;
+            star = null;
+            gameActive = true;
+            
+            refreshUI();
+            spawnFood();
+            if(loop) clearInterval(loop);
+            loop = setInterval(tick, gameSpeed);
+        }
+
+        function spawnFood() {
+            food = { x: Math.floor(Math.random() * GRID), y: Math.floor(Math.random() * GRID) };
+            if(snake.some(s => s.x === food.x && s.y === food.y)) spawnFood();
+        }
+
+        function tick() {
+            if (!gameActive) return;
+            
+            move = nextMove;
+            const head = { x: snake[0].x + move.x, y: snake[0].y + move.y };
+
+            if (head.x < 0 || head.x >= GRID || head.y < 0 || head.y >= GRID || 
+                snake.some(s => s.x === head.x && s.y === head.y)) {
+                return endGame();
+            }
+
+            snake.unshift(head);
+
+            if(head.x === food.x && head.y === food.y) {
+                score += 10;
+                playSfx('eat');
+                spawnFood();
+                if(Math.random() < 0.15) star = { x: Math.floor(Math.random()*GRID), y: Math.floor(Math.random()*GRID) };
+                refreshUI();
+            } else if(star && head.x === star.x && head.y === star.y) {
+                score += 50;
+                star = null;
+                playSfx('star');
+                burstEffect(head.x * cellSize, head.y * cellSize);
+                refreshUI();
+            } else {
+                snake.pop();
+            }
+            render();
+        }
+
+        function render() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Food
+            ctx.fillStyle = "#ff4757";
+            ctx.shadowBlur = 15; ctx.shadowColor = "#ff4757";
+            ctx.beginPath();
+            ctx.roundRect(food.x*cellSize+3, food.y*cellSize+3, cellSize-6, cellSize-6, 10);
+            ctx.fill();
+
+            // Star
+            if(star) {
+                ctx.shadowColor = "#f1c40f";
+                ctx.font = `${cellSize}px Arial`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("⭐", star.x*cellSize + cellSize/2, star.y*cellSize + cellSize/2);
+            }
+            ctx.shadowBlur = 0;
+
+            // Snake
+            const skin = skinData[currentSkin];
+            snake.forEach((s, i) => {
+                ctx.fillStyle = i === 0 ? skin.h : skin.b;
+                if(i === 0) {
+                    ctx.shadowBlur = 20; ctx.shadowColor = skin.glow;
+                }
+                ctx.beginPath();
+                ctx.roundRect(s.x*cellSize+1, s.y*cellSize+1, cellSize-2, cellSize-2, i === 0 ? 10 : 5);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            });
+        }
+
+        function refreshUI() {
+            document.getElementById('liveScore').textContent = score;
+            document.getElementById('highScoreText').textContent = best;
+            document.getElementById('b-bronze').style.cssText = score >= 100 ? "opacity:1; filter:grayscale(0); transform:scale(1.2);" : "";
+            document.getElementById('b-silver').style.cssText = score >= 300 ? "opacity:1; filter:grayscale(0); transform:scale(1.2);" : "";
+            document.getElementById('b-gold').style.cssText = score >= 500 ? "opacity:1; filter:grayscale(0); transform:scale(1.2);" : "";
+        }
+
+        function endGame() {
+            clearInterval(loop);
+            gameActive = false;
+            playSfx('over');
+            body.classList.add('shake-effect');
+            setTimeout(() => body.classList.remove('shake-effect'), 400);
+
+            if(score > best) {
+                best = score;
+                localStorage.setItem('snake5d_v3_best', best);
+            }
+
+            const t = document.getElementById('resultTrophy');
+            const tit = document.getElementById('resultTitle');
+            const msg = document.getElementById('resultMsg');
+            
+            if(score >= 500) { t.textContent = "🥇"; tit.textContent = "THE KING!"; msg.textContent = "Kamu adalah Dewa Ular 5D!"; t.style.filter = "drop-shadow(0 0 40px #fbbf24)"; }
+            else if(score >= 300) { t.textContent = "🥈"; tit.textContent = "SO PRO!"; msg.textContent = "Sedikit lagi menuju gelar Dewa!"; t.style.filter = "drop-shadow(0 0 40px #cbd5e1)"; }
+            else if(score >= 100) { t.textContent = "🥉"; tit.textContent = "NICE TRY!"; msg.textContent = "Perunggu sudah di tangan Anda!"; t.style.filter = "drop-shadow(0 0 40px #92400e)"; }
+            else { t.textContent = "💀"; tit.textContent = "FAILED!"; msg.textContent = "Teruslah berlatih untuk gelar piala!"; t.style.filter = "drop-shadow(0 0 40px #ef4444)"; }
+
+            document.getElementById('overScore').textContent = score;
+            document.getElementById('overBest').textContent = best;
+            document.getElementById('overScreen').classList.remove('hidden');
+        }
+
+        function burstEffect(x, y) {
+            const color = skinData[currentSkin].h;
+            for(let i=0; i<15; i++) {
+                const p = document.createElement('div');
+                p.className = 'particle';
+                p.style.left = (canvas.offsetLeft + x) + 'px';
+                p.style.top = (canvas.offsetTop + y) + 'px';
+                p.style.width = Math.random()*8+4+'px'; p.style.height = p.style.width;
+                p.style.background = color;
+                p.style.boxShadow = `0 0 15px ${color}`;
+                document.body.appendChild(p);
+                setTimeout(() => p.remove(), 2500);
+            }
+        }
+
+        // Kontrol Input Keyboard
+        window.onkeydown = (e) => {
+            if(!gameActive || !move) return; // FIX: Mencegah error jika move belum ada atau game belum mulai
+            
+            if(e.key === "ArrowUp" && move.y === 0) nextMove = {x: 0, y: -1};
+            if(e.key === "ArrowDown" && move.y === 0) nextMove = {x: 0, y: 1};
+            if(e.key === "ArrowLeft" && move.x === 0) nextMove = {x: -1, y: 0};
+            if(e.key === "ArrowRight" && move.x === 0) nextMove = {x: 1, y: 0};
+        };
+
+        // Kontrol Input Tombol Layar
+        document.getElementById('up').onclick = () => { if(gameActive && move.y === 0) nextMove = {x: 0, y: -1}; };
+        document.getElementById('down').onclick = () => { if(gameActive && move.y === 0) nextMove = {x: 0, y: 1}; };
+        document.getElementById('left').onclick = () => { if(gameActive && move.x === 0) nextMove = {x: -1, y: 0}; };
+        document.getElementById('right').onclick = () => { if(gameActive && move.x === 0) nextMove = {x: 1, y: 0}; };
+    </script>
+</body>
+</html>
